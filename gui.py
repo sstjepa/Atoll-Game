@@ -8,6 +8,7 @@ from game import AtollGame
 from ai import AtollAI
 from board_view import BoardView, make_stone, blit_centered
 from display import Display, to_canvas, get_font
+from menu import SetupMenu
 
 CARD_HEIGHT = 72 * SCALE
 
@@ -110,7 +111,8 @@ class AtollGUI:
             (PANEL_LEFT + PANEL_WIDTH, 748 * SCALE),
             SCALE
         )
-        for key, action, y in (("R", "Reset", 764), ("Esc", "Exit", 792)):
+        for key, action, y in (("C", "Change", 764), ("R", "Reset", 792),
+                               ("Esc", "Exit", 820)):
             self._draw_text(key, 17, INK, PANEL_LEFT, y * SCALE, bold=True)
             self._draw_text(action, 17, MUTED, PANEL_LEFT + 48 * SCALE, y * SCALE)
 
@@ -158,6 +160,16 @@ class AtollGUI:
         if self._is_human_turn():
             self.handle_click(pos)
 
+    def _change_mode(self) -> bool:
+        game = SetupMenu(self.display).run()
+        if game is None:
+            return False
+
+        self.game = game
+        self.ai = AtollAI(self.game)
+        self.board_view = BoardView(self.game)
+        return True
+
     def _reset_game(self) -> bool:
         n_save = self.game.n
         mode_save = self.game.game_mode
@@ -179,6 +191,8 @@ class AtollGUI:
             return False
         elif key == pygame.K_r:
             self._reset_game()
+        elif key == pygame.K_c:
+            self._change_mode()
         return True
 
     def _process_events(self) -> bool:
