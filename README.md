@@ -2,8 +2,6 @@
 
 A Python implementation of the board game Atoll, played on a hexagonal board. Play against another person on the same computer, or against an AI that uses Minimax with alpha-beta pruning.
 
-The game's menus and console messages are in Serbian.
-
 ## Rules
 
 - The board is surrounded by 12 islands, alternating between **GREEN (X)** and **RED (O)**.
@@ -12,22 +10,22 @@ The game's menus and console messages are in Serbian.
 
 ## Getting started
 
-Requires Python 3.10–3.13 (tested on 3.11).
+Requires Python 3.15. The window and graphics use [pygame-ce](https://pyga.me/).
 
 ```bash
 git clone https://github.com/sstjepa/Atoll-Game.git
 cd Atoll-Game
-python -m venv .venv
+python3.15 -m venv .venv    # Windows: py -3.15 -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install pygame
+pip install pygame-ce
 python main.py
 ```
 
-On Python 3.14 or newer, where `pygame` has no prebuilt package, install `pygame-ce` instead. No code changes are needed.
+If you already have `pygame` in the same environment, run `pip uninstall pygame` first. The two packages conflict.
 
 ## How to play
 
-Before the window opens, the console asks for:
+Choose the settings on the start screen, then click **Start game** or press `Enter`:
 
 1. **Board size:** 3, 5, 7 or 9 fields per side (default 5)
 2. **Game mode:** human vs human, or human vs computer
@@ -44,10 +42,10 @@ Before the window opens, the console asks for:
 
 | Difficulty | Search depth | Time limit |
 |---|---|---|
-| Easy (Lako) | 2 | 1 s |
-| Medium (Srednje) | 3 | 2 s |
-| Hard (Teško) | 4 | 3 s |
-| Very hard (Veoma teško) | 5 | 5 s |
+| Easy | 2 | 1 s |
+| Medium | 3 | 2 s |
+| Hard | 4 | 3 s |
+| Very hard | 5 | 5 s |
 
 The time limit is checked before each new depth, not during it, so a move can take longer than the limit, especially on Very hard or on larger boards.
 
@@ -64,12 +62,14 @@ Positions are scored mainly by how close each player is to a winning connection,
 
 | File | Contents |
 |---|---|
-| `main.py` | Console setup and entry point |
+| `main.py` | Entry point |
+| `menu.py` | Start screen with the game settings |
 | `game.py` | Board, moves and win detection |
 | `ai.py` | Search and position evaluation |
-| `gui.py` | Pygame window and input |
+| `gui.py` | Board drawing and input |
+| `display.py` | High-resolution (Retina) window |
 | `enums.py` | Players, game modes and difficulty levels |
-| `constants.py` | Window dimensions and colors |
+| `constants.py` | Dimensions, drawing scale and colors |
 
 ## Documentation
 

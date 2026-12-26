@@ -18,10 +18,10 @@ class GameMode(Enum):
 
 
 class AIDifficulty(Enum):
-    EASY = (2, 1.0, "Lako")
-    MEDIUM = (3, 2.0, "Srednje")
-    HARD = (4, 3.0, "Teško")
-    VERY_HARD = (5, 5.0, "Veoma teško")
+    EASY = (2, 1.0, "Easy")
+    MEDIUM = (3, 2.0, "Medium")
+    HARD = (4, 3.0, "Hard")
+    VERY_HARD = (5, 5.0, "Very hard")
 
     def __init__(self, depth: int, time_limit: float, display_name: str):
         self.depth = depth

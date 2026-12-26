@@ -44,7 +44,7 @@ def _get_tt_flag(eval_score: float, original_alpha: float, original_beta: float)
 def _print_search_statistics(ai_player: Player, best_move: Tuple[int, int],
                              best_score: float, completed_depth: int, max_depth: int, elapsed: float):
     print(
-        f"AI ({ai_player.value}) izabrao potez: {best_move} | ocena: {best_score:.1f} | dubina: {completed_depth}/{max_depth} | vreme: {elapsed:.2f}s")
+        f"AI ({ai_player.value}) chose move: {best_move} | score: {best_score:.1f} | depth: {completed_depth}/{max_depth} | time: {elapsed:.2f}s")
 
 
 class AtollAI:
@@ -478,7 +478,7 @@ class AtollAI:
         for current_depth in range(1, depth + 1):
             elapsed = time.time() - start_time
             if elapsed >= time_limit:
-                print(f"  Vreme isteklo na dubini {current_depth}")
+                print(f"  Time ran out at depth {current_depth}")
                 break
 
             alpha, beta = _get_aspiration_window(current_depth, prev_score)
@@ -492,7 +492,7 @@ class AtollAI:
                 completed_depth = current_depth
 
             if best_score >= 9000:
-                print(f"  Pronađen pobednički potez na dubini {current_depth}!")
+                print(f"  Winning move found at depth {current_depth}!")
                 break
 
         elapsed = time.time() - start_time

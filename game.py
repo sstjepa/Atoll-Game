@@ -7,9 +7,9 @@ class AtollGame:
 
     def __init__(self, board_size: int = 5):
         if board_size % 2 == 0:
-            raise ValueError("Dužina stranice mora biti neparan broj!")
+            raise ValueError("Side length must be an odd number!")
         if board_size < 3 or board_size > 9:
-            raise ValueError("Dužina stranice mora biti između 3 i 9!")
+            raise ValueError("Side length must be between 3 and 9!")
 
         self.n = board_size
         self.island_length = (board_size - 1) // 2

@@ -4,12 +4,14 @@ import sys
 from typing import Tuple, Optional
 
 from constants import (
+    SCALE,
     WINDOW_WIDTH, WINDOW_HEIGHT, BOARD_CENTER_X, BOARD_CENTER_Y,
     BLACK, WHITE, LIGHT_GRAY, DARK_GRAY, GREEN, RED, BLUE, CREAM, PURPLE, GOLD
 )
 from enums import Player, GameMode
 from game import AtollGame
 from ai import AtollAI
+from display import Display, to_canvas
 
 
 def _draw_hexagon(surface, x: float, y: float, radius: float, color, width: int = 0):
@@ -24,16 +26,15 @@ def _draw_hexagon(surface, x: float, y: float, radius: float, color, width: int 
 
 class AtollGUI:
 
-    def __init__(self, game: AtollGame):
-        pygame.init()
-        self.screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
-        pygame.display.set_caption("Atoll Game")
+    def __init__(self, game: AtollGame, display: Display):
+        self.display = display
+        self.screen = display.canvas
         self.clock = pygame.time.Clock()
-        self.font = pygame.font.Font(None, 28)
-        self.title_font = pygame.font.Font(None, 42)
-        self.small_font = pygame.font.Font(None, 22)
-        self.label_font = pygame.font.Font(None, 30)
-        self.large_font = pygame.font.Font(None, 80)
+        self.font = pygame.font.Font(None, 28 * SCALE)
+        self.title_font = pygame.font.Font(None, 42 * SCALE)
+        self.small_font = pygame.font.Font(None, 22 * SCALE)
+        self.label_font = pygame.font.Font(None, 30 * SCALE)
+        self.large_font = pygame.font.Font(None, 80 * SCALE)
 
         self.game = game
         self.ai = AtollAI(game)
@@ -48,8 +49,8 @@ class AtollGUI:
 
         max_coord = n
 
-        available_width = WINDOW_WIDTH - 200
-        available_height = WINDOW_HEIGHT - 350
+        available_width = WINDOW_WIDTH - 200 * SCALE
+        available_height = WINDOW_HEIGHT - 350 * SCALE
 
         max_spacing_for_width = available_width / (2 * max_coord * 1.5)
         max_spacing_for_height = available_height / (2 * max_coord * math.sqrt(3))
@@ -58,8 +59,8 @@ class AtollGUI:
 
         self.hex_radius = self.hex_spacing / 1.35
 
-        min_radius = 15
-        max_radius = 35
+        min_radius = 15 * SCALE
+        max_radius = 35 * SCALE
 
         if self.hex_radius < min_radius:
             self.hex_radius = min_radius
@@ -99,9 +100,9 @@ class AtollGUI:
         else:
             return
         stone_radius = int(self.hex_radius * 0.7)
-        pygame.draw.circle(surface, shadow_color, (int(x + 2), int(y + 2)), stone_radius)
-        pygame.draw.circle(surface, color, (int(x), int(y)), stone_radius)
-        pygame.draw.circle(surface, BLACK, (int(x), int(y)), stone_radius, 2)
+        pygame.draw.aacircle(surface, shadow_color, (int(x + 2 * SCALE), int(y + 2 * SCALE)), stone_radius)
+        pygame.draw.aacircle(surface, color, (int(x), int(y)), stone_radius)
+        pygame.draw.aacircle(surface, BLACK, (int(x), int(y)), stone_radius, 2 * SCALE)
 
     def _draw_labels(self):
         inner_hexes = [pos for pos in self.game.valid_positions if pos not in self.game.island_positions]
@@ -168,11 +169,11 @@ class AtollGUI:
         self.screen.fill(CREAM)
 
         title = self.title_font.render("ATOLL GAME", True, PURPLE)
-        self.screen.blit(title, (WINDOW_WIDTH // 2 - title.get_width() // 2, 20))
+        self.screen.blit(title, (WINDOW_WIDTH // 2 - title.get_width() // 2, 20 * SCALE))
 
         info_text = f"Board Size: n = {self.game.n}  |  Islands: {self.game.num_islands}  |  To Win: {self.game.min_islands_to_win}"
         info = self.small_font.render(info_text, True, DARK_GRAY)
-        self.screen.blit(info, (WINDOW_WIDTH // 2 - info.get_width() // 2, 70))
+        self.screen.blit(info, (WINDOW_WIDTH // 2 - info.get_width() // 2, 70 * SCALE))
 
         if self.game.game_over:
             player_text = f"WINNER: {'GREEN (X)' if self.game.winner == Player.GREEN else 'RED (O)'}"
@@ -182,7 +183,7 @@ class AtollGUI:
             player_color = GREEN if self.game.current_player == Player.GREEN else RED
 
         player_label = self.font.render(player_text, True, player_color)
-        self.screen.blit(player_label, (WINDOW_WIDTH // 2 - player_label.get_width() // 2, 100))
+        self.screen.blit(player_label, (WINDOW_WIDTH // 2 - player_label.get_width() // 2, 100 * SCALE))
 
         for (q, r) in self.game.valid_positions:
             if (q, r) not in self.hex_positions: continue
@@ -200,7 +201,7 @@ class AtollGUI:
                 w = 2 if is_island else 1
 
             _draw_hexagon(self.screen, x, y, self.hex_radius, fill)
-            _draw_hexagon(self.screen, x, y, self.hex_radius, border, w)
+            _draw_hexagon(self.screen, x, y, self.hex_radius, border, w * SCALE)
 
             player = self.game.board[(q, r)]
             if player != Player.EMPTY:
@@ -208,11 +209,11 @@ class AtollGUI:
 
         self._draw_labels()
 
-        legend_y = WINDOW_HEIGHT - 100
-        pygame.draw.circle(self.screen, GREEN, (50, legend_y), 15)
-        self.screen.blit(self.font.render("= GREEN (X)", True, BLACK), (75, legend_y - 12))
-        pygame.draw.circle(self.screen, RED, (50, legend_y + 40), 15)
-        self.screen.blit(self.font.render("= RED (O)", True, BLACK), (75, legend_y + 28))
+        legend_y = WINDOW_HEIGHT - 100 * SCALE
+        pygame.draw.aacircle(self.screen, GREEN, (50 * SCALE, legend_y), 15 * SCALE)
+        self.screen.blit(self.font.render("= GREEN (X)", True, BLACK), (75 * SCALE, legend_y - 12 * SCALE))
+        pygame.draw.aacircle(self.screen, RED, (50 * SCALE, legend_y + 40 * SCALE), 15 * SCALE)
+        self.screen.blit(self.font.render("= RED (O)", True, BLACK), (75 * SCALE, legend_y + 28 * SCALE))
 
         if self.game.game_over:
             win_msg = self.large_font.render(f"{self.game.winner.name} WINS!", True, GOLD)
@@ -220,13 +221,14 @@ class AtollGUI:
             center_x, center_y = WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2
 
             self.screen.blit(win_msg_border,
-                             (center_x - win_msg.get_width() // 2 + 2, center_y - win_msg.get_height() // 2 + 2))
+                             (center_x - win_msg.get_width() // 2 + 2 * SCALE,
+                              center_y - win_msg.get_height() // 2 + 2 * SCALE))
             self.screen.blit(win_msg, (center_x - win_msg.get_width() // 2, center_y - win_msg.get_height() // 2))
 
         instr = self.small_font.render("ESC - Exit | R - Reset", True, DARK_GRAY)
-        self.screen.blit(instr, (WINDOW_WIDTH - 200, WINDOW_HEIGHT - 40))
+        self.screen.blit(instr, (WINDOW_WIDTH - 200 * SCALE, WINDOW_HEIGHT - 40 * SCALE))
 
-        pygame.display.flip()
+        self.display.present()
 
     def _get_field_label(self, q: int, r: int) -> str:
         inner_hexes = [pos for pos in self.game.valid_positions if pos not in self.game.island_positions]
@@ -269,26 +271,26 @@ class AtollGUI:
             field_label = self._get_field_label(q, r)
 
             if (q, r) in self.game.island_positions:
-                status = "ostrvo"
+                status = "island"
                 valid = False
             elif self.game.board.get((q, r)) == Player.EMPTY:
-                status = "prazno"
+                status = "empty"
                 valid = self.game.is_valid_move(q, r)
             elif self.game.board.get((q, r)) == Player.GREEN:
-                status = "zauzeto (GREEN)"
+                status = "occupied (GREEN)"
                 valid = False
             elif self.game.board.get((q, r)) == Player.RED:
-                status = "zauzeto (RED)"
+                status = "occupied (RED)"
                 valid = False
             else:
-                status = "nepoznato"
+                status = "unknown"
                 valid = False
 
-            valid_text = "DA" if valid else "NE"
+            valid_text = "YES" if valid else "NO"
             print(
-                f"Klik na poziciju: (q={q}, r={r}) | Polje: {field_label} | Status: {status} | Validan potez: {valid_text}")
+                f"Clicked position: (q={q}, r={r}) | Field: {field_label} | Status: {status} | Valid move: {valid_text}")
         else:
-            print("Klik van table")
+            print("Clicked outside the board")
 
         if hex_pos and self.game.is_valid_move(hex_pos[0], hex_pos[1]):
             move_success = self.game.make_move(hex_pos[0], hex_pos[1])
@@ -342,7 +344,7 @@ class AtollGUI:
             if event.type == pygame.QUIT:
                 return False
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                self._handle_mouse_click(event.pos)
+                self._handle_mouse_click(to_canvas(event.pos))
             elif event.type == pygame.KEYDOWN:
                 if not self._handle_keyboard_input(event.key):
                     return False
