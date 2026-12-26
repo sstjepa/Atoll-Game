@@ -1,0 +1,79 @@
+# Atoll Game
+
+A Python implementation of the board game Atoll, played on a hexagonal board. Play against another person on the same computer, or against an AI that uses Minimax with alpha-beta pruning.
+
+The game's menus and console messages are in Serbian.
+
+## Rules
+
+- The board is surrounded by 12 islands, alternating between **GREEN (X)** and **RED (O)**.
+- Players take turns placing one stone on any empty field.
+- You win by linking your own islands with an unbroken chain of your stones. The linked islands must span at least 7 of the 12 islands around the edge, counting both ends.
+
+## Getting started
+
+Requires Python 3.10–3.13 (tested on 3.11).
+
+```bash
+git clone https://github.com/sstjepa/Atoll-Game.git
+cd Atoll-Game
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install pygame
+python main.py
+```
+
+On Python 3.14 or newer, where `pygame` has no prebuilt package, install `pygame-ce` instead. No code changes are needed.
+
+## How to play
+
+Before the window opens, the console asks for:
+
+1. **Board size:** 3, 5, 7 or 9 fields per side (default 5)
+2. **Game mode:** human vs human, or human vs computer
+3. **Starting player:** GREEN or RED
+4. **Your color and the AI difficulty**, when playing against the computer
+
+| Control | Action |
+|---|---|
+| Left click | Place a stone |
+| `R` | Reset the game |
+| `Esc` | Quit |
+
+## AI
+
+| Difficulty | Search depth | Time limit |
+|---|---|---|
+| Easy (Lako) | 2 | 1 s |
+| Medium (Srednje) | 3 | 2 s |
+| Hard (Teško) | 4 | 3 s |
+| Very hard (Veoma teško) | 5 | 5 s |
+
+The time limit is checked before each new depth, not during it, so a move can take longer than the limit, especially on Very hard or on larger boards.
+
+The search combines:
+
+- Minimax with alpha-beta pruning
+- Iterative deepening with aspiration windows
+- A transposition table with Zobrist hashing
+- Move ordering using killer moves and the history heuristic
+
+Positions are scored mainly by how close each player is to a winning connection, then by factors such as linked islands, blocking and control of the center.
+
+## Project structure
+
+| File | Contents |
+|---|---|
+| `main.py` | Console setup and entry point |
+| `game.py` | Board, moves and win detection |
+| `ai.py` | Search and position evaluation |
+| `gui.py` | Pygame window and input |
+| `enums.py` | Players, game modes and difficulty levels |
+| `constants.py` | Window dimensions and colors |
+
+## Documentation
+
+Project reports, in Serbian:
+
+- [Phase 2: game logic and GUI](Zadatak%202%20izvestaj.MD)
+- [Phase 3: Minimax with alpha-beta pruning](Zadatak%20III.pdf)
