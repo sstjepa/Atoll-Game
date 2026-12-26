@@ -1,27 +1,15 @@
 import pygame
-import math
 import sys
-from typing import Tuple, Optional
+from typing import Tuple
 
-from constants import (
-    SCALE,
-    WINDOW_WIDTH, WINDOW_HEIGHT, BOARD_CENTER_X, BOARD_CENTER_Y,
-    BLACK, WHITE, LIGHT_GRAY, DARK_GRAY, GREEN, RED, BLUE, CREAM, PURPLE, GOLD
-)
+from constants import SCALE, PANEL_LEFT, PANEL_WIDTH, WHITE, INK, MUTED, BORDER, ACCENT
 from enums import Player, GameMode
 from game import AtollGame
 from ai import AtollAI
-from display import Display, to_canvas
+from board_view import BoardView, make_stone, blit_centered
+from display import Display, to_canvas, get_font
 
-
-def _draw_hexagon(surface, x: float, y: float, radius: float, color, width: int = 0):
-    points = []
-    for i in range(6):
-        angle = math.radians(60 * i)
-        px = x + radius * math.cos(angle)
-        py = y + radius * math.sin(angle)
-        points.append((px, py))
-    pygame.draw.polygon(surface, color, points, width)
+CARD_HEIGHT = 72 * SCALE
 
 
 class AtollGUI:
@@ -30,280 +18,136 @@ class AtollGUI:
         self.display = display
         self.screen = display.canvas
         self.clock = pygame.time.Clock()
-        self.font = pygame.font.Font(None, 28 * SCALE)
-        self.title_font = pygame.font.Font(None, 42 * SCALE)
-        self.small_font = pygame.font.Font(None, 22 * SCALE)
-        self.label_font = pygame.font.Font(None, 30 * SCALE)
-        self.large_font = pygame.font.Font(None, 80 * SCALE)
 
         self.game = game
         self.ai = AtollAI(game)
-        self.selected_hex = None
-        self.hex_positions = {}
+        self.board_view = BoardView(game)
+        self.panel_stones = {player: make_stone(player, 17 * SCALE) for player in
+                             (Player.BLACK, Player.WHITE)}
 
-        self._calculate_hex_size()
-        self._calculate_hex_positions()
+    def _draw_text(
+            self,
+            text: str,
+            size: int,
+            color,
+            x: float,
+            y: float,
+            bold: bool = False
+    ) -> int:
+        """Draws text, wrapped to the panel width, and returns the y position below 
+        it."""
+        font = get_font(size * SCALE, bold)
+        image = font.render(
+            text,
+            True,
+            color,
+            wraplength=PANEL_LEFT + PANEL_WIDTH - int(x)
+        )
+        self.screen.blit(image, (x, y))
+        return y + image.get_height()
 
-    def _calculate_hex_size(self):
-        n = self.game.n
+    def _draw_player(self, player: Player, y: int):
+        card = pygame.Rect(PANEL_LEFT, y, PANEL_WIDTH, CARD_HEIGHT)
+        # After a win the current player is still the winner
+        if self.game.current_player == player:
+            pygame.draw.rect(self.screen, WHITE, card, border_radius=12 * SCALE)
+            pygame.draw.rect(
+                self.screen, ACCENT if self.game.game_over else INK, card, 2 * SCALE,
+                border_radius=12 * SCALE
+            )
 
-        max_coord = n
+        blit_centered(
+            self.screen,
+            self.panel_stones[player],
+            (card.left + 40 * SCALE, card.centery)
+        )
+        name = get_font(22 * SCALE, True).render(player.name.capitalize(), True, INK)
+        self.screen.blit(
+            name,
+            name.get_rect(midleft=(card.left + 74 * SCALE, card.centery))
+        )
 
-        available_width = WINDOW_WIDTH - 200 * SCALE
-        available_height = WINDOW_HEIGHT - 350 * SCALE
+        if self.game.game_mode == GameMode.HUMAN_VS_COMPUTER:
+            role = "You" if player == self.game.human_player else "Computer"
+            label = get_font(17 * SCALE).render(role, True, MUTED)
+            self.screen.blit(
+                label,
+                label.get_rect(midright=(card.right - 22 * SCALE, card.centery))
+            )
 
-        max_spacing_for_width = available_width / (2 * max_coord * 1.5)
-        max_spacing_for_height = available_height / (2 * max_coord * math.sqrt(3))
+    def _status_text(self) -> str:
+        if self.game.game_over:
+            return f"{self.game.winner.name.capitalize()} wins!"
+        if self._is_ai_turn():
+            return "Computer is thinking…"
+        return f"{self.game.current_player.name.capitalize()} to move"
 
-        self.hex_spacing = min(max_spacing_for_width, max_spacing_for_height)
+    def _draw_panel(self):
+        self._draw_text("Atoll", 54, INK, PANEL_LEFT, 44 * SCALE, bold=True)
+        self._draw_text(f"Board side {self.game.n}", 17, MUTED, PANEL_LEFT, 116 * SCALE)
 
-        self.hex_radius = self.hex_spacing / 1.35
+        self._draw_player(Player.BLACK, 172 * SCALE)
+        self._draw_player(Player.WHITE, 252 * SCALE)
 
-        min_radius = 15 * SCALE
-        max_radius = 35 * SCALE
-
-        if self.hex_radius < min_radius:
-            self.hex_radius = min_radius
-            self.hex_spacing = self.hex_radius * 1.35
-        elif self.hex_radius > max_radius:
-            self.hex_radius = max_radius
-            self.hex_spacing = self.hex_radius * 1.35
-
-    def _calculate_hex_positions(self):
-        self.hex_positions = {}
-        for (q, r) in self.game.valid_positions:
-            x, y = self._hex_to_pixel(q, r)
-            self.hex_positions[(q, r)] = (x, y)
-
-    def _hex_to_pixel(self, q: int, r: int) -> Tuple[float, float]:
-        x = BOARD_CENTER_X + self.hex_spacing * 1.5 * q
-        y = BOARD_CENTER_Y + self.hex_spacing * math.sqrt(3) * (r + q / 2.0)
-        return x, y
-
-    def _pixel_to_hex(self, px: int, py: int) -> Optional[Tuple[int, int]]:
-        min_dist = float('inf')
-        closest_hex = None
-        for (q, r), (hx, hy) in self.hex_positions.items():
-            dist = math.sqrt((px - hx) ** 2 + (py - hy) ** 2)
-            if dist < min_dist and dist < self.hex_radius * 1.2:
-                min_dist = dist
-                closest_hex = (q, r)
-        return closest_hex
-
-    def _draw_stone(self, surface, x: float, y: float, player: Player):
-        if player == Player.GREEN:
-            color = GREEN
-            shadow_color = (20, 80, 20)
-        elif player == Player.RED:
-            color = RED
-            shadow_color = (150, 10, 30)
+        y = self._draw_text(
+            self._status_text(), 30, ACCENT if self.game.game_over else INK,
+            PANEL_LEFT, 362 * SCALE, bold=True
+        )
+        if self.game.game_over:
+            text = "The winning chain is marked on the board. Press R to play again."
         else:
-            return
-        stone_radius = int(self.hex_radius * 0.7)
-        pygame.draw.aacircle(surface, shadow_color, (int(x + 2 * SCALE), int(y + 2 * SCALE)), stone_radius)
-        pygame.draw.aacircle(surface, color, (int(x), int(y)), stone_radius)
-        pygame.draw.aacircle(surface, BLACK, (int(x), int(y)), stone_radius, 2 * SCALE)
+            text = (
+                f"Link your islands with an unbroken chain of stones. The linked "
+                f"islands must span at least "
+                f"{self.game.min_islands_to_win} of the {self.game.num_islands} "
+                f"around the edge.")
+        self._draw_text(text, 17, MUTED, PANEL_LEFT, y + 10 * SCALE)
 
-    def _draw_labels(self):
-        inner_hexes = [pos for pos in self.game.valid_positions if pos not in self.game.island_positions]
-        if not inner_hexes:
-            return
-
-        all_ys = [self.hex_positions[pos][1] for pos in inner_hexes]
-
-        global_top_y = min(all_ys)
-        global_bottom_y = max(all_ys)
-
-        label_margin = self.hex_spacing * 2.5
-
-        qs = sorted(list({q for q, r in inner_hexes}))
-        letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-
-        for i, q in enumerate(qs):
-            col_hexes = [pos for pos in inner_hexes if pos[0] == q]
-            if not col_hexes: continue
-
-            x_pos = self.hex_positions[col_hexes[0]][0]
-
-            letter = letters[i % 26]
-            label = self.label_font.render(letter, True, BLACK)
-
-            self.screen.blit(label, (x_pos - label.get_width() // 2, global_top_y - label_margin))
-            self.screen.blit(label, (x_pos - label.get_width() // 2, global_bottom_y + label_margin * 0.8))
-
-        s_groups = {}
-        for (q, r) in inner_hexes:
-            s = q + r
-            if s not in s_groups:
-                s_groups[s] = []
-            s_groups[s].append((q, r))
-
-        sorted_s = sorted(s_groups.keys(),
-                          key=lambda k: sum(self.hex_positions[p][1] for p in s_groups[k]) / len(s_groups[k]))
-
-        n = self.game.n
-
-        for i, s in enumerate(sorted_s):
-            row_num = i + 1
-            diag_hexes = s_groups[s]
-
-            diag_hexes.sort(key=lambda p: self.hex_positions[p][0])
-
-            leftmost_hex = diag_hexes[0]
-            rightmost_hex = diag_hexes[-1]
-
-            left_hex_x, left_hex_y = self.hex_positions[leftmost_hex]
-            right_hex_x, right_hex_y = self.hex_positions[rightmost_hex]
-
-            offset_y = self.hex_radius * 0.3
-
-            label = self.label_font.render(str(row_num), True, BLACK)
-
-            if row_num <= n:
-                self.screen.blit(label, (left_hex_x - label_margin, left_hex_y - label.get_height() // 2 - offset_y))
-
-            if row_num >= n:
-                self.screen.blit(label, (right_hex_x + label_margin, right_hex_y - label.get_height() // 2 - offset_y))
+        pygame.draw.line(
+            self.screen,
+            BORDER,
+            (PANEL_LEFT, 748 * SCALE),
+            (PANEL_LEFT + PANEL_WIDTH, 748 * SCALE),
+            SCALE
+        )
+        for key, action, y in (("R", "Reset", 764), ("Esc", "Exit", 792)):
+            self._draw_text(key, 17, INK, PANEL_LEFT, y * SCALE, bold=True)
+            self._draw_text(action, 17, MUTED, PANEL_LEFT + 48 * SCALE, y * SCALE)
 
     def draw_board(self):
-        self.screen.fill(CREAM)
+        hovered = self.board_view.field_at(to_canvas(pygame.mouse.get_pos()))
+        if (self.game.game_over or not self._is_human_turn() or not hovered or not
+        self.game.is_valid_move(
+            *hovered
+        )):
+            hovered = None
 
-        title = self.title_font.render("ATOLL GAME", True, PURPLE)
-        self.screen.blit(title, (WINDOW_WIDTH // 2 - title.get_width() // 2, 20 * SCALE))
-
-        info_text = f"Board Size: n = {self.game.n}  |  Islands: {self.game.num_islands}  |  To Win: {self.game.min_islands_to_win}"
-        info = self.small_font.render(info_text, True, DARK_GRAY)
-        self.screen.blit(info, (WINDOW_WIDTH // 2 - info.get_width() // 2, 70 * SCALE))
-
-        if self.game.game_over:
-            player_text = f"WINNER: {'GREEN (X)' if self.game.winner == Player.GREEN else 'RED (O)'}"
-            player_color = GOLD
-        else:
-            player_text = f"Current Player: {'GREEN (X)' if self.game.current_player == Player.GREEN else 'RED (O)'}"
-            player_color = GREEN if self.game.current_player == Player.GREEN else RED
-
-        player_label = self.font.render(player_text, True, player_color)
-        self.screen.blit(player_label, (WINDOW_WIDTH // 2 - player_label.get_width() // 2, 100 * SCALE))
-
-        for (q, r) in self.game.valid_positions:
-            if (q, r) not in self.hex_positions: continue
-
-            x, y = self.hex_positions[(q, r)]
-            is_island = (q, r) in self.game.island_positions
-
-            if self.selected_hex == (q, r) and not is_island:
-                fill = LIGHT_GRAY
-                border = BLUE
-                w = 3
-            else:
-                fill = WHITE
-                border = BLACK if is_island else DARK_GRAY
-                w = 2 if is_island else 1
-
-            _draw_hexagon(self.screen, x, y, self.hex_radius, fill)
-            _draw_hexagon(self.screen, x, y, self.hex_radius, border, w * SCALE)
-
-            player = self.game.board[(q, r)]
-            if player != Player.EMPTY:
-                self._draw_stone(self.screen, x, y, player)
-
-        self._draw_labels()
-
-        legend_y = WINDOW_HEIGHT - 100 * SCALE
-        pygame.draw.aacircle(self.screen, GREEN, (50 * SCALE, legend_y), 15 * SCALE)
-        self.screen.blit(self.font.render("= GREEN (X)", True, BLACK), (75 * SCALE, legend_y - 12 * SCALE))
-        pygame.draw.aacircle(self.screen, RED, (50 * SCALE, legend_y + 40 * SCALE), 15 * SCALE)
-        self.screen.blit(self.font.render("= RED (O)", True, BLACK), (75 * SCALE, legend_y + 28 * SCALE))
-
-        if self.game.game_over:
-            win_msg = self.large_font.render(f"{self.game.winner.name} WINS!", True, GOLD)
-            win_msg_border = self.large_font.render(f"{self.game.winner.name} WINS!", True, BLACK)
-            center_x, center_y = WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2
-
-            self.screen.blit(win_msg_border,
-                             (center_x - win_msg.get_width() // 2 + 2 * SCALE,
-                              center_y - win_msg.get_height() // 2 + 2 * SCALE))
-            self.screen.blit(win_msg, (center_x - win_msg.get_width() // 2, center_y - win_msg.get_height() // 2))
-
-        instr = self.small_font.render("ESC - Exit | R - Reset", True, DARK_GRAY)
-        self.screen.blit(instr, (WINDOW_WIDTH - 200 * SCALE, WINDOW_HEIGHT - 40 * SCALE))
-
+        self.board_view.draw(self.screen, self.game, hovered)
+        self._draw_panel()
         self.display.present()
-
-    def _get_field_label(self, q: int, r: int) -> str:
-        inner_hexes = [pos for pos in self.game.valid_positions if pos not in self.game.island_positions]
-        if not inner_hexes:
-            return "?"
-
-        qs = sorted(list({q_val for q_val, r_val in inner_hexes}))
-
-        if q not in qs:
-            return "?"
-        col_index = qs.index(q)
-        letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-        col_letter = letters[col_index % 26]
-
-        s_groups = {}
-        for (q_val, r_val) in inner_hexes:
-            s = q_val + r_val
-            if s not in s_groups:
-                s_groups[s] = []
-            s_groups[s].append((q_val, r_val))
-
-        sorted_s = sorted(s_groups.keys())
-        s = q + r
-
-        if s not in sorted_s:
-            return "?"
-
-        row_num = sorted_s.index(s) + 1
-
-        return f"{col_letter}{row_num}"
 
     def handle_click(self, pos: Tuple[int, int]) -> bool:
         if self.game.game_over:
             return False
 
-        hex_pos = self._pixel_to_hex(pos[0], pos[1])
-
-        if hex_pos:
-            q, r = hex_pos
-            field_label = self._get_field_label(q, r)
-
-            if (q, r) in self.game.island_positions:
-                status = "island"
-                valid = False
-            elif self.game.board.get((q, r)) == Player.EMPTY:
-                status = "empty"
-                valid = self.game.is_valid_move(q, r)
-            elif self.game.board.get((q, r)) == Player.GREEN:
-                status = "occupied (GREEN)"
-                valid = False
-            elif self.game.board.get((q, r)) == Player.RED:
-                status = "occupied (RED)"
-                valid = False
-            else:
-                status = "unknown"
-                valid = False
-
-            valid_text = "YES" if valid else "NO"
-            print(
-                f"Clicked position: (q={q}, r={r}) | Field: {field_label} | Status: {status} | Valid move: {valid_text}")
-        else:
+        field = self.board_view.field_at(pos)
+        if field is None:
             print("Clicked outside the board")
+            return False
 
-        if hex_pos and self.game.is_valid_move(hex_pos[0], hex_pos[1]):
-            move_success = self.game.make_move(hex_pos[0], hex_pos[1])
-            if move_success:
-                self.selected_hex = None
-            return move_success
-
-        if hex_pos and hex_pos not in self.game.island_positions:
-            self.selected_hex = hex_pos
+        q, r = field
+        valid = self.game.is_valid_move(q, r)
+        if field in self.game.island_positions:
+            name, status = "-", "island"
         else:
-            self.selected_hex = None
+            name = self.board_view.field_label(q, r)
+            status = "empty" if valid else f"occupied ({self.game.board[field].name})"
 
-        return False
+        print(
+            f"Clicked position: (q={q}, r={r}) | Field: {name} | Status: {status} | "
+            f"Valid move: {'YES' if valid else 'NO'}"
+        )
+        return self.game.make_move(q, r)
 
     def _is_human_turn(self) -> bool:
         if self.game.game_mode == GameMode.HUMAN_VS_HUMAN:
@@ -328,8 +172,6 @@ class AtollGUI:
         self.game.current_player = current_player_save
 
         self.ai = AtollAI(self.game)
-        self._calculate_hex_positions()
-        self.selected_hex = None
         return True
 
     def _handle_keyboard_input(self, key: int) -> bool:
@@ -363,8 +205,10 @@ class AtollGUI:
             q, r = ai_move
             self.game.make_move(q, r)
 
-    def _update_ai_state(self, current_time: int, ai_move_pending: bool,
-                         ai_move_time: int, ai_move_delay: int) -> Tuple[bool, int]:
+    def _update_ai_state(
+            self, current_time: int, ai_move_pending: bool,
+            ai_move_time: int, ai_move_delay: int
+    ) -> Tuple[bool, int]:
         if not self._is_ai_turn():
             return ai_move_pending, ai_move_time
 

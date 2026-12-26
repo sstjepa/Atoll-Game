@@ -75,7 +75,7 @@ class AtollAI:
         self.zobrist_table: Dict[Tuple[Tuple[int, int], Player], int] = {}
 
         for pos in self.game.valid_positions:
-            for player in [Player.GREEN, Player.RED]:
+            for player in [Player.BLACK, Player.WHITE]:
                 self.zobrist_table[(pos, player)] = rng.getrandbits(64)
 
         self._sync_hash()
@@ -210,7 +210,7 @@ class AtollAI:
         return (player_control - opponent_control) * 8
 
     def evaluate_game(self, player: Player) -> float:
-        opponent = Player.RED if player == Player.GREEN else Player.GREEN
+        opponent = Player.WHITE if player == Player.BLACK else Player.BLACK
         min_to_win = self.game.min_islands_to_win
 
         player_components = self.game.get_connected_components(player)
@@ -395,7 +395,7 @@ class AtollAI:
         if tt_result is not None:
             return tt_result
 
-        opponent = Player.RED if ai_player == Player.GREEN else Player.GREEN
+        opponent = Player.WHITE if ai_player == Player.BLACK else Player.BLACK
         current_player = ai_player if maximizing_player else opponent
         current_depth_level = root_depth - depth
 

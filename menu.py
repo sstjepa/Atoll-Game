@@ -1,31 +1,29 @@
 import pygame
 
 from constants import (
-    SCALE,
-    WINDOW_WIDTH, WINDOW_HEIGHT, BLACK, WHITE, LIGHT_GRAY, DARK_GRAY, DISABLED_GRAY,
-    GREEN, RED, CREAM, PURPLE, DARK_PURPLE
+    SCALE, PANEL_LEFT, PANEL_WIDTH, WHITE, INK, MUTED, DISABLED, BORDER, HOVER
 )
-from display import Display, to_canvas
+from board_view import BoardView, make_stone, blit_centered
+from display import Display, to_canvas, get_font
 from enums import Player, GameMode, AIDifficulty
 from game import AtollGame
 
-FORM_WIDTH = 720 * SCALE
-FORM_LEFT = (WINDOW_WIDTH - FORM_WIDTH) // 2
-FORM_TOP = 150 * SCALE
-ROW_HEIGHT = 130 * SCALE
-OPTION_HEIGHT = 56 * SCALE
-OPTION_GAP = 12 * SCALE
-CORNER_RADIUS = 8 * SCALE
+OPTION_HEIGHT = 44 * SCALE
+OPTION_GAP = 8 * SCALE
+LABEL_HEIGHT = 28 * SCALE
+FIELD_GAP = 22 * SCALE
+CORNER_RADIUS = 10 * SCALE
 
-PLAYER_OPTIONS = [(Player.GREEN, "Green (X)"), (Player.RED, "Red (O)")]
+PLAYER_OPTIONS = [(Player.BLACK, "Black"), (Player.WHITE, "White")]
 
+# Key, label, options, options per row
 FIELDS = [
-    ("board_size", "Board side length", [(n, str(n)) for n in (3, 5, 7, 9)]),
-    ("game_mode", "Game mode", [(GameMode.HUMAN_VS_HUMAN, "Human vs human"),
-                               (GameMode.HUMAN_VS_COMPUTER, "Human vs computer")]),
-    ("starting_player", "Who plays first", PLAYER_OPTIONS),
-    ("human_player", "You play as", PLAYER_OPTIONS),
-    ("ai_difficulty", "Computer difficulty", [(d, d.display_name) for d in AIDifficulty]),
+    ("board_size", "Board side length", [(n, str(n)) for n in (3, 5, 7, 9)], 4),
+    ("game_mode", "Opponent", [(GameMode.HUMAN_VS_HUMAN, "Human"),
+                               (GameMode.HUMAN_VS_COMPUTER, "Computer")], 2),
+    ("starting_player", "Who plays first", PLAYER_OPTIONS, 2),
+    ("human_player", "You play as", PLAYER_OPTIONS, 2),
+    ("ai_difficulty", "Computer difficulty", [(d, d.display_name) for d in AIDifficulty], 2),
 ]
 
 COMPUTER_ONLY_FIELDS = {"human_player", "ai_difficulty"}
@@ -37,28 +35,31 @@ class SetupMenu:
         self.display = display
         self.screen = display.canvas
         self.clock = pygame.time.Clock()
-        self.title_font = pygame.font.Font(None, 64 * SCALE)
-        self.font = pygame.font.Font(None, 30 * SCALE)
-        self.small_font = pygame.font.Font(None, 22 * SCALE)
+        self.stones = {player: make_stone(player, 9 * SCALE) for player, _ in PLAYER_OPTIONS}
+        self.previews = {}
 
         self.choices = {
             "board_size": 5,
             "game_mode": GameMode.HUMAN_VS_HUMAN,
-            "starting_player": Player.GREEN,
-            "human_player": Player.GREEN,
+            "starting_player": Player.BLACK,
+            "human_player": Player.BLACK,
             "ai_difficulty": AIDifficulty.MEDIUM,
         }
 
+        self.label_positions = {}
         self.option_rects = {}
-        for row, (key, _, options) in enumerate(FIELDS):
-            width = (FORM_WIDTH - OPTION_GAP * (len(options) - 1)) // len(options)
-            y = FORM_TOP + row * ROW_HEIGHT + 34 * SCALE
+        y = 134 * SCALE
+        for key, _, options, per_row in FIELDS:
+            self.label_positions[key] = y
+            y += LABEL_HEIGHT
+            width = (PANEL_WIDTH - OPTION_GAP * (per_row - 1)) // per_row
             for i, (value, _) in enumerate(options):
-                x = FORM_LEFT + i * (width + OPTION_GAP)
-                self.option_rects[(key, value)] = pygame.Rect(x, y, width, OPTION_HEIGHT)
+                x = PANEL_LEFT + i % per_row * (width + OPTION_GAP)
+                option_y = y + i // per_row * (OPTION_HEIGHT + OPTION_GAP)
+                self.option_rects[(key, value)] = pygame.Rect(x, option_y, width, OPTION_HEIGHT)
+            y = option_y + OPTION_HEIGHT + FIELD_GAP
 
-        # Below the board, so a double click on the button does not play a move
-        self.start_rect = pygame.Rect(FORM_LEFT, 840 * SCALE, FORM_WIDTH, 60 * SCALE)
+        self.start_rect = pygame.Rect(PANEL_LEFT, 748 * SCALE, PANEL_WIDTH, 58 * SCALE)
 
     def _is_enabled(self, key: str) -> bool:
         return key not in COMPUTER_ONLY_FIELDS or self.choices["game_mode"] == GameMode.HUMAN_VS_COMPUTER
@@ -69,49 +70,49 @@ class SetupMenu:
         selected = enabled and self.choices[key] == value
 
         if selected:
-            fill, border, text_color = PURPLE, PURPLE, WHITE
-        elif not enabled:
-            fill, border, text_color = CREAM, LIGHT_GRAY, DISABLED_GRAY
+            pygame.draw.rect(self.screen, INK, rect, border_radius=CORNER_RADIUS)
         else:
-            fill = LIGHT_GRAY if rect.collidepoint(mouse_pos) else WHITE
-            border, text_color = DARK_GRAY, BLACK
+            if enabled:
+                fill = HOVER if rect.collidepoint(mouse_pos) else WHITE
+                pygame.draw.rect(self.screen, fill, rect, border_radius=CORNER_RADIUS)
+            pygame.draw.rect(self.screen, BORDER, rect, SCALE, border_radius=CORNER_RADIUS)
 
-        pygame.draw.rect(self.screen, fill, rect, border_radius=CORNER_RADIUS)
-        pygame.draw.rect(self.screen, border, rect, SCALE, border_radius=CORNER_RADIUS)
-
-        label = self.font.render(text, True, text_color)
+        color = WHITE if selected else INK if enabled else DISABLED
+        label = get_font(18 * SCALE).render(text, True, color)
         label_rect = label.get_rect(center=rect.center)
-
-        if isinstance(value, Player):
-            label_rect.x += 16 * SCALE
-            stone_center = (label_rect.left - 22 * SCALE, rect.centery)
-            stone_color = GREEN if value == Player.GREEN else RED
-            if selected:
-                pygame.draw.aacircle(self.screen, WHITE, stone_center, 13 * SCALE)
-            pygame.draw.aacircle(self.screen, stone_color if enabled else LIGHT_GRAY, stone_center, 11 * SCALE)
-
+        if isinstance(value, Player) and enabled:
+            label_rect.x += 13 * SCALE
+            stone_center = (label_rect.left - 19 * SCALE, rect.centery)
+            if selected and value == Player.BLACK:
+                pygame.draw.aacircle(self.screen, BORDER, stone_center, 11 * SCALE)
+            blit_centered(self.screen, self.stones[value], stone_center)
         self.screen.blit(label, label_rect)
+
+    def _draw_preview(self):
+        size = self.choices["board_size"]
+        if size not in self.previews:
+            game = AtollGame(size)
+            self.previews[size] = (BoardView(game), game)
+        view, game = self.previews[size]
+        view.draw(self.screen, game)
 
     def draw(self):
         mouse_pos = to_canvas(pygame.mouse.get_pos())
-        self.screen.fill(CREAM)
+        self._draw_preview()
 
-        title = self.title_font.render("ATOLL GAME", True, PURPLE)
-        self.screen.blit(title, title.get_rect(center=(WINDOW_WIDTH // 2, 80 * SCALE)))
+        title = get_font(54 * SCALE, True).render("Atoll", True, INK)
+        self.screen.blit(title, (PANEL_LEFT, 44 * SCALE))
 
-        for row, (key, text, options) in enumerate(FIELDS):
-            color = BLACK if self._is_enabled(key) else DISABLED_GRAY
-            self.screen.blit(self.font.render(text, True, color), (FORM_LEFT, FORM_TOP + row * ROW_HEIGHT))
+        for key, text, options, _ in FIELDS:
+            label = get_font(16 * SCALE).render(text, True, MUTED if self._is_enabled(key) else DISABLED)
+            self.screen.blit(label, (PANEL_LEFT, self.label_positions[key]))
             for value, option_text in options:
                 self._draw_option(key, value, option_text, mouse_pos)
 
-        start_color = DARK_PURPLE if self.start_rect.collidepoint(mouse_pos) else PURPLE
+        start_color = MUTED if self.start_rect.collidepoint(mouse_pos) else INK
         pygame.draw.rect(self.screen, start_color, self.start_rect, border_radius=CORNER_RADIUS)
-        start = self.font.render("Start game", True, WHITE)
+        start = get_font(20 * SCALE, True).render("Start game", True, WHITE)
         self.screen.blit(start, start.get_rect(center=self.start_rect.center))
-
-        hint = self.small_font.render("ENTER - Start | ESC - Exit", True, DARK_GRAY)
-        self.screen.blit(hint, hint.get_rect(center=(WINDOW_WIDTH // 2, 923 * SCALE)))
 
         self.display.present()
 

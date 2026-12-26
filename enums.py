@@ -2,14 +2,14 @@ from enum import Enum
 
 
 class Player(Enum):
-    GREEN = "X"
-    RED = "O"
+    BLACK = "X"
+    WHITE = "O"
     EMPTY = " "
 
     def __str__(self) -> str:
-        if self == Player.GREEN:
-            return "GREEN (X)"
-        return "RED (O)" if self == Player.RED else "EMPTY"
+        if self == Player.BLACK:
+            return "BLACK (X)"
+        return "WHITE (O)" if self == Player.WHITE else "EMPTY"
 
 
 class GameMode(Enum):

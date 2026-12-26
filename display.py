@@ -1,8 +1,12 @@
+from functools import lru_cache
 from typing import Tuple
 
 import pygame
 
 from constants import SCALE, WINDOW_WIDTH, WINDOW_HEIGHT
+
+FONT_NAMES = "avenir,helveticaneue,segoeui,ubuntu,dejavusans,arial"
+BOLD_FONT_NAMES = "avenirnext,segoeui,ubuntu,dejavusans,arial"
 
 
 class Display:
@@ -25,3 +29,8 @@ class Display:
 
 def to_canvas(pos: Tuple[int, int]) -> Tuple[int, int]:
     return pos[0] * SCALE, pos[1] * SCALE
+
+
+@lru_cache(maxsize=None)
+def get_font(size: int, bold: bool = False) -> pygame.font.Font:
+    return pygame.font.SysFont(BOLD_FONT_NAMES if bold else FONT_NAMES, size, bold=bold)

@@ -24,12 +24,13 @@ class AtollGame:
 
         self._initialize_board()
 
-        self.current_player = Player.GREEN
+        self.current_player = Player.BLACK
         self.game_mode = GameMode.HUMAN_VS_HUMAN
-        self.human_player = Player.GREEN
+        self.human_player = Player.BLACK
         self.ai_difficulty = AIDifficulty.MEDIUM
         self.game_over = False
         self.winner = None
+        self.last_move = None
 
         self.directions = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)]
 
@@ -69,7 +70,7 @@ class AtollGame:
         island_candidates = [pos for pos in raw_ring if pos not in corners]
 
         island_len = self.island_length
-        colors = [Player.RED, Player.GREEN]
+        colors = [Player.WHITE, Player.BLACK]
         current_island_nodes = []
 
         for i, pos in enumerate(island_candidates):
@@ -104,12 +105,13 @@ class AtollGame:
 
         player = self.current_player
         self.board[(q, r)] = player
+        self.last_move = (q, r)
 
         if self.check_victory(player):
             self.winner = player
             self.game_over = True
         else:
-            self.current_player = Player.RED if self.current_player == Player.GREEN else Player.GREEN
+            self.current_player = Player.WHITE if self.current_player == Player.BLACK else Player.BLACK
 
         return True
 
