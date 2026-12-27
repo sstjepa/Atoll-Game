@@ -21,6 +21,7 @@ class AtollGUI:
         self.clock = pygame.time.Clock()
 
         self.game = game
+        self.starting_player = game.current_player
         self.ai = AtollAI(game)
         self.board_view = BoardView(game)
         self.panel_stones = {player: make_stone(player, 17 * SCALE) for player in
@@ -166,6 +167,7 @@ class AtollGUI:
             return False
 
         self.game = game
+        self.starting_player = game.current_player
         self.ai = AtollAI(self.game)
         self.board_view = BoardView(self.game)
         return True
@@ -175,13 +177,12 @@ class AtollGUI:
         mode_save = self.game.game_mode
         human_save = self.game.human_player
         difficulty_save = self.game.ai_difficulty
-        current_player_save = self.game.current_player
 
         self.game = AtollGame(n_save)
         self.game.game_mode = mode_save
         self.game.human_player = human_save
         self.game.ai_difficulty = difficulty_save
-        self.game.current_player = current_player_save
+        self.game.current_player = self.starting_player
 
         self.ai = AtollAI(self.game)
         return True
