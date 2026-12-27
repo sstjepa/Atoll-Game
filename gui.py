@@ -193,7 +193,7 @@ class AtollGUI:
         elif key == pygame.K_r:
             self._reset_game()
         elif key == pygame.K_c:
-            self._change_mode()
+            return self._change_mode()
         return True
 
     def _process_events(self) -> bool:
