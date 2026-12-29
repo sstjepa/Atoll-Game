@@ -308,3 +308,5 @@ cython_debug/
 *.sqlite-wal
 *.sqlite-shm
 
+# Claude Code
+.claude/
