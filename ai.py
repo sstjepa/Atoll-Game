@@ -187,7 +187,11 @@ class AtollAI:
 
         return best_score
 
-    def evaluate_game(self, player: int) -> float:
+    def evaluate_game(self, player: Player) -> float:
+        self._sync_with_game()
+        return self._evaluate(PLAYERS.index(player))
+
+    def _evaluate(self, player: int) -> float:
         _, best_path, longest_chain, chain_count, stone_values, _ = self.sides[player]
         score = self._path_scores[best_path] + longest_chain * 10 + chain_count * 5 + stone_values
 
@@ -276,7 +280,7 @@ class AtollAI:
         if True not in self.free:
             return None, 0.0
 
-        return (None, self.evaluate_game(ai_player)) if depth == 0 else None
+        return (None, self._evaluate(ai_player)) if depth == 0 else None
 
     def _store_tt_entry(self, eval_score: float, depth: int, best_move: Optional[int],
                         original_alpha: float, original_beta: float):
@@ -292,7 +296,7 @@ class AtollAI:
         for move in ordered_moves:
             previous_side = self.sides[ai_player]
             self._make_move_fast(move, ai_player)
-            _, eval_score = self.minimax(depth - 1, alpha, beta, False, ai_player, root_depth)
+            _, eval_score = self._minimax(depth - 1, alpha, beta, False, ai_player, root_depth)
             self._undo_move_fast(move, ai_player, previous_side)
 
             if eval_score > max_eval:
@@ -317,7 +321,7 @@ class AtollAI:
         for move in ordered_moves:
             previous_side = self.sides[opponent]
             self._make_move_fast(move, opponent)
-            _, eval_score = self.minimax(depth - 1, alpha, beta, True, ai_player, root_depth)
+            _, eval_score = self._minimax(depth - 1, alpha, beta, True, ai_player, root_depth)
             self._undo_move_fast(move, opponent, previous_side)
 
             if eval_score < min_eval:
@@ -333,9 +337,9 @@ class AtollAI:
 
         return best_move, min_eval, beta
 
-    def minimax(self, depth: int, alpha: float, beta: float,
-                maximizing_player: bool, ai_player: int,
-                root_depth: int = 0) -> Tuple[Optional[int], float]:
+    def _minimax(self, depth: int, alpha: float, beta: float,
+                 maximizing_player: bool, ai_player: int,
+                 root_depth: int = 0) -> Tuple[Optional[int], float]:
         self.nodes_searched += 1
 
         tt_result = self._check_transposition_table(depth, alpha, beta)
@@ -385,7 +389,7 @@ class AtollAI:
 
     def _search_with_aspiration_window(self, current_depth: int, alpha: float, beta: float,
                                        ai_player: int) -> Tuple[Optional[int], float]:
-        move, score = self.minimax(
+        move, score = self._minimax(
             depth=current_depth,
             alpha=alpha,
             beta=beta,
@@ -395,7 +399,7 @@ class AtollAI:
         )
 
         if score <= alpha or score >= beta:
-            move, score = self.minimax(
+            move, score = self._minimax(
                 depth=current_depth,
                 alpha=float('-inf'),
                 beta=float('inf'),
@@ -448,9 +452,11 @@ class AtollAI:
                             depth: int = 3) -> float:
         self._sync_with_game()
 
-        self._make_move_fast(self.field_indices[move], PLAYERS.index(player))
+        field, player_idx = self.field_indices[move], PLAYERS.index(player)
+        previous_side = self.sides[player_idx]
+        self._make_move_fast(field, player_idx)
 
-        _, score = self.minimax(
+        _, score = self._minimax(
             depth=depth,
             alpha=float('-inf'),
             beta=float('inf'),
@@ -458,6 +464,8 @@ class AtollAI:
             ai_player=PLAYERS.index(self.game.current_player),
             root_depth=depth
         )
+
+        self._undo_move_fast(field, player_idx, previous_side)
 
         return score
 
