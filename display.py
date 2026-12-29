@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from typing import Tuple
 
@@ -12,6 +13,8 @@ BOLD_FONT_NAMES = "avenirnext,segoeui,ubuntu,dejavusans,arial"
 class Display:
 
     def __init__(self):
+        # The game has no sound, and opening the audio device takes most of the time of pygame.init
+        os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
         pygame.init()
         self.window = pygame.Window("Atoll Game", (WINDOW_WIDTH // SCALE, WINDOW_HEIGHT // SCALE),
                                     allow_high_dpi=True)

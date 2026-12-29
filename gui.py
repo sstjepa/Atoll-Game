@@ -6,7 +6,7 @@ from constants import SCALE, PANEL_LEFT, PANEL_WIDTH, WHITE, INK, MUTED, BORDER,
 from enums import Player, GameMode
 from game import AtollGame
 from ai import AtollAI
-from board_view import BoardView, make_stone, blit_centered
+from board_view import get_board_view, make_stone, blit_centered
 from display import Display, to_canvas, get_font
 from menu import SetupMenu
 
@@ -23,9 +23,11 @@ class AtollGUI:
         self.game = game
         self.starting_player = game.current_player
         self.ai = AtollAI(game)
-        self.board_view = BoardView(game)
+        self.board_view = get_board_view(game.n)
         self.panel_stones = {player: make_stone(player, 17 * SCALE) for player in
                              (Player.BLACK, Player.WHITE)}
+        # The picture changes only after an event or a computer move
+        self.needs_draw = True
 
     def _draw_text(
             self,
@@ -169,7 +171,7 @@ class AtollGUI:
         self.game = game
         self.starting_player = game.current_player
         self.ai = AtollAI(self.game)
-        self.board_view = BoardView(self.game)
+        self.board_view = get_board_view(self.game.n)
         return True
 
     def _reset_game(self) -> bool:
@@ -198,6 +200,7 @@ class AtollGUI:
 
     def _process_events(self) -> bool:
         for event in pygame.event.get():
+            self.needs_draw = True
             if event.type == pygame.QUIT:
                 return False
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -219,6 +222,7 @@ class AtollGUI:
         ):
             q, r = ai_move
             self.game.make_move(q, r)
+            self.needs_draw = True
 
     def _update_ai_state(
             self, current_time: int, ai_move_pending: bool,
@@ -251,7 +255,9 @@ class AtollGUI:
                 current_time, ai_move_pending, ai_move_time, ai_move_delay
             )
 
-            self.draw_board()
+            if self.needs_draw:
+                self.draw_board()
+                self.needs_draw = False
             self.clock.tick(60)
 
         pygame.quit()
