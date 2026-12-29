@@ -3,7 +3,7 @@ import pygame
 from constants import (
     SCALE, PANEL_LEFT, PANEL_WIDTH, WHITE, INK, MUTED, DISABLED, BORDER, HOVER
 )
-from board_view import BoardView, make_stone, blit_centered
+from board_view import get_board_view, make_stone, blit_centered
 from display import Display, to_canvas, get_font
 from enums import Player, GameMode, AIDifficulty
 from game import AtollGame
@@ -36,7 +36,6 @@ class SetupMenu:
         self.screen = display.canvas
         self.clock = pygame.time.Clock()
         self.stones = {player: make_stone(player, 9 * SCALE) for player, _ in PLAYER_OPTIONS}
-        self.previews = {}
 
         self.choices = {
             "board_size": 5,
@@ -89,12 +88,8 @@ class SetupMenu:
         self.screen.blit(label, label_rect)
 
     def _draw_preview(self):
-        size = self.choices["board_size"]
-        if size not in self.previews:
-            game = AtollGame(size)
-            self.previews[size] = (BoardView(game), game)
-        view, game = self.previews[size]
-        view.draw(self.screen, game)
+        game = AtollGame(self.choices["board_size"])
+        get_board_view(game.n).draw(self.screen, game)
 
     def draw(self):
         mouse_pos = to_canvas(pygame.mouse.get_pos())
@@ -131,8 +126,10 @@ class SetupMenu:
         return game
 
     def run(self) -> AtollGame | None:
+        needs_draw = True
         while True:
             for event in pygame.event.get():
+                needs_draw = True
                 if event.type == pygame.QUIT:
                     return None
                 elif event.type == pygame.KEYDOWN:
@@ -146,5 +143,7 @@ class SetupMenu:
                         return self._create_game()
                     self._select_option(pos)
 
-            self.draw()
+            if needs_draw:
+                self.draw()
+                needs_draw = False
             self.clock.tick(60)

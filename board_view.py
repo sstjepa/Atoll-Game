@@ -1,5 +1,6 @@
 import math
 import random
+from functools import lru_cache
 from typing import Tuple, Optional
 
 import pygame
@@ -79,9 +80,11 @@ def make_stone(player: Player, radius: float) -> pygame.Surface:
     center = size / 2
     edge, face, highlight = STONE_COLORS[player]
 
-    image = pygame.Surface((size, size), pygame.SRCALPHA)
-    pygame.draw.circle(image, (0, 0, 0, 120), (center + big * 0.09, center + big * 0.13), big)
-    image = pygame.transform.gaussian_blur(image, max(1, int(big * 0.09)))
+    # The shadow is blurred in its final size, because the blur at the larger size is very slow
+    shadow = pygame.Surface((size // 4, size // 4), pygame.SRCALPHA)
+    pygame.draw.circle(shadow, (0, 0, 0, 120), ((center + big * 0.09) / 4, (center + big * 0.13) / 4), radius)
+    shadow = pygame.transform.gaussian_blur(shadow, max(1, round(radius * 0.09)))
+    image = pygame.transform.smoothscale(shadow, (size, size))
 
     pygame.draw.circle(image, edge, (center, center), big)
     # Lit from the top left: circles that shrink towards the light
@@ -230,3 +233,9 @@ class BoardView:
                                      max(4, round(self.step * 0.07)))
         elif game.last_move:
             pygame.draw.aacircle(target, ACCENT, self.positions[game.last_move], self.step * 0.1)
+
+
+@lru_cache(maxsize=None)
+def get_board_view(size: int) -> BoardView:
+    """One view for each board size, shared by the menu preview and the game."""
+    return BoardView(AtollGame(size))

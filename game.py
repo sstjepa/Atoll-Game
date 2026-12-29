@@ -154,24 +154,26 @@ class AtollGame:
         components = self.get_connected_components(player)
 
         for comp in components:
-            connected_island_indices = sorted(list({
-                self.island_map[pos] for pos in comp if pos in self.island_map
-            }))
-
-            if len(connected_island_indices) >= 2:
-                gaps = []
-                for i in range(1, len(connected_island_indices)):
-                    gaps.append(connected_island_indices[i] - connected_island_indices[i - 1])
-
-                gaps.append(self.num_islands - connected_island_indices[-1] + connected_island_indices[0])
-
-                max_gap = max(gaps)
-                score = self.num_islands - max_gap + 1
-
-                if score >= self.min_islands_to_win:
-                    return True
+            if self.links_enough_islands({self.island_map[pos] for pos in comp if pos in self.island_map}):
+                return True
 
         return False
+
+    def links_enough_islands(self, island_indices: Set[int]) -> bool:
+        connected_island_indices = sorted(island_indices)
+        if len(connected_island_indices) < 2:
+            return False
+
+        gaps = []
+        for i in range(1, len(connected_island_indices)):
+            gaps.append(connected_island_indices[i] - connected_island_indices[i - 1])
+
+        gaps.append(self.num_islands - connected_island_indices[-1] + connected_island_indices[0])
+
+        max_gap = max(gaps)
+        score = self.num_islands - max_gap + 1
+
+        return score >= self.min_islands_to_win
 
     def _check_path_score(self, idx1: int, idx2: int) -> bool:
         total_islands = self.num_islands
