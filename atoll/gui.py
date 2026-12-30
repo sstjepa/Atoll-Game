@@ -8,13 +8,13 @@ import threading
 import time
 from typing import Tuple
 
-from constants import SCALE, PANEL_LEFT, PANEL_WIDTH, WHITE, INK, MUTED, BORDER, HOVER, ACCENT
-from enums import Player, GameMode
-from game import AtollGame
-from ai import AtollAI, SearchCancelled
-from board_view import STONE_MS, WIN_MS, get_board_view, make_stone, blit_centered
-from display import Display, get_font, cap_top
-from menu import CORNER_RADIUS, DOUBLE_CLICK_MS, OPTION_GAP, OPTION_HEIGHT, SetupMenu
+from atoll.constants import SCALE, PANEL_LEFT, PANEL_WIDTH, WHITE, INK, MUTED, BORDER, HOVER, ACCENT
+from atoll.enums import Player, GameMode
+from atoll.game import AtollGame
+from atoll.ai import AtollAI, SearchCancelled
+from atoll.board_view import STONE_MS, WIN_MS, get_board_view, make_stone, blit_centered
+from atoll.display import Display, get_font, cap_top
+from atoll.menu import CORNER_RADIUS, DOUBLE_CLICK_MS, OPTION_GAP, OPTION_HEIGHT, SetupMenu
 
 CARD_HEIGHT = 72 * SCALE
 # How far the card of the current player sticks out of the panel, so its text lines up with the rest

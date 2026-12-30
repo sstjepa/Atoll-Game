@@ -3,7 +3,7 @@
 
 from typing import Tuple, List, Set
 
-from enums import Player, GameMode, AIDifficulty
+from atoll.enums import Player, GameMode, AIDifficulty
 
 
 class AtollGame:
@@ -175,16 +175,5 @@ class AtollGame:
 
         max_gap = max(gaps)
         score = self.num_islands - max_gap + 1
-
-        return score >= self.min_islands_to_win
-
-    def _check_path_score(self, idx1: int, idx2: int) -> bool:
-        total_islands = self.num_islands
-        diff = abs(idx1 - idx2)
-
-        path1_len = diff + 1
-        path2_len = total_islands - diff + 1
-
-        score = min(path1_len, path2_len)
 
         return score >= self.min_islands_to_win

@@ -3,13 +3,13 @@
 
 import pygame
 
-from constants import (
+from atoll.constants import (
     SCALE, PANEL_LEFT, PANEL_WIDTH, WHITE, INK, MUTED, DISABLED, BORDER, HOVER
 )
-from board_view import get_board_view, make_stone, blit_centered
-from display import Display, get_font, cap_top
-from enums import Player, GameMode, AIDifficulty
-from game import AtollGame
+from atoll.board_view import get_board_view, make_stone, blit_centered
+from atoll.display import Display, get_font, cap_top
+from atoll.enums import Player, GameMode, AIDifficulty
+from atoll.game import AtollGame
 
 OPTION_HEIGHT = 44 * SCALE
 OPTION_GAP = 8 * SCALE

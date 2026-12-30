@@ -9,9 +9,9 @@ from typing import Tuple, List, Optional, Set, Dict, TYPE_CHECKING
 from collections import defaultdict
 
 if TYPE_CHECKING:
-    from game import AtollGame
+    from atoll.game import AtollGame
 
-from enums import Player
+from atoll.enums import Player
 
 # The search numbers the players 0 and 1 and the empty fields from 0, so it can use them as list indices
 PLAYERS = (Player.BLACK, Player.WHITE)
@@ -89,8 +89,6 @@ class AtollAI:
         self._sync_with_game()
 
         self.nodes_searched = 0
-        self.pruning_count = 0
-        self.tt_hits = 0
 
         # Set from another thread to stop a search, which then raises SearchCancelled
         self.cancelled = False
@@ -270,7 +268,6 @@ class AtollAI:
             return None
 
         tt_score, tt_depth, tt_best_move, tt_flag = tt_entry
-        self.tt_hits += 1
 
         if tt_depth >= depth and (
                 tt_flag == 'EXACT'
@@ -316,7 +313,6 @@ class AtollAI:
 
             alpha = max(alpha, eval_score)
             if beta <= alpha:
-                self.pruning_count += 1
                 self._update_killer_move(move, current_depth_level)
                 self._update_history(move, ai_player, depth)
                 break
@@ -341,7 +337,6 @@ class AtollAI:
 
             beta = min(beta, eval_score)
             if beta <= alpha:
-                self.pruning_count += 1
                 self._update_killer_move(move, current_depth_level)
                 self._update_history(move, opponent, depth)
                 break
@@ -390,8 +385,6 @@ class AtollAI:
 
     def _initialize_search_state(self):
         self.nodes_searched = 0
-        self.pruning_count = 0
-        self.tt_hits = 0
 
         if len(self.transposition_table) > 100000:
             self.transposition_table.clear()

@@ -7,7 +7,7 @@ from typing import Tuple
 
 import pygame
 
-from constants import SCALE, WINDOW_WIDTH, WINDOW_HEIGHT
+from atoll.constants import SCALE, WINDOW_WIDTH, WINDOW_HEIGHT
 
 # Avenir is left out: its regular weight on macOS is too thin for small text
 FONT_NAMES = "helveticaneue,segoeui,ubuntu,dejavusans,arial"

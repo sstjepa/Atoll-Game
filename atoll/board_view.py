@@ -8,14 +8,14 @@ from typing import Tuple, Optional
 
 import pygame
 
-from constants import (
+from atoll.constants import (
     WINDOW_WIDTH, WINDOW_HEIGHT, BOARD_CENTER, BOARD_RADIUS, BACKGROUND_LIGHT, BACKGROUND_DARK,
     WOOD, WOOD_LINE, FRAME_DARK, FRAME_LIGHT, LINE_ON_DARK, LINE_ON_LIGHT, LABEL_ON_DARK, LABEL_ON_LIGHT,
     SHADOW, WOOD_SHADOW, ACCENT, ACCENT_ON_BLACK
 )
-from display import get_font, cap_top
-from enums import Player
-from game import AtollGame
+from atoll.display import get_font, cap_top
+from atoll.enums import Player
+from atoll.game import AtollGame
 
 SUPERSAMPLING = 2
 FRAME_EXTENT = 1.4  # Frame width past the island ring, in grid steps

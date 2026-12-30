@@ -23,13 +23,12 @@ os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
 import pygame
 
-from ai import AtollAI
-from board_view import BoardView
-from display import Display
-from enums import Player
-from game import AtollGame
-from gui import AtollGUI
-from menu import SetupMenu
+from atoll.ai import AtollAI
+from atoll.board_view import BoardView
+from atoll.display import Display
+from atoll.game import AtollGame
+from atoll.gui import AtollGUI
+from atoll.menu import SetupMenu
 
 # Board side, stones already placed, search depth
 SEARCHES = [(3, 0, 5), (5, 0, 4), (5, 16, 5), (7, 0, 3), (7, 30, 4), (9, 0, 3), (9, 60, 3)]
