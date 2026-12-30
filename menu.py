@@ -7,7 +7,7 @@ from constants import (
     SCALE, PANEL_LEFT, PANEL_WIDTH, WHITE, INK, MUTED, DISABLED, BORDER, HOVER
 )
 from board_view import get_board_view, make_stone, blit_centered
-from display import Display, to_canvas, get_font
+from display import Display, get_font, cap_top
 from enums import Player, GameMode, AIDifficulty
 from game import AtollGame
 
@@ -16,6 +16,11 @@ OPTION_GAP = 8 * SCALE
 LABEL_HEIGHT = 28 * SCALE
 FIELD_GAP = 22 * SCALE
 CORNER_RADIUS = 10 * SCALE
+# The buttons of the menu and the game are in the same place. Clicks right after the screen changes are ignored,
+# so a double click on one screen does not also press a button on the next
+DOUBLE_CLICK_MS = 500
+FOCUS_RING_GAP = 3 * SCALE
+FOCUS_RING_WIDTH = 2 * SCALE
 
 PLAYER_OPTIONS = [(Player.BLACK, "Black"), (Player.WHITE, "White")]
 
@@ -30,6 +35,9 @@ FIELDS = [
 ]
 
 COMPUTER_ONLY_FIELDS = {"human_player", "ai_difficulty"}
+START = "start"
+
+COPYRIGHT = "© 2025–2026 sstjepa · MIT License"
 
 
 class SetupMenu:
@@ -47,6 +55,9 @@ class SetupMenu:
             "human_player": Player.BLACK,
             "ai_difficulty": AIDifficulty.MEDIUM,
         }
+
+        # Field that the keyboard controls, or START. None until Tab is pressed and after a click
+        self.focused = None
 
         self.label_positions = {}
         self.option_rects = {}
@@ -80,8 +91,9 @@ class SetupMenu:
             pygame.draw.rect(self.screen, BORDER, rect, SCALE, border_radius=CORNER_RADIUS)
 
         color = WHITE if selected else INK if enabled else DISABLED
-        label = get_font(18 * SCALE).render(text, True, color)
-        label_rect = label.get_rect(center=rect.center)
+        font = get_font(18 * SCALE)
+        label = font.render(text, True, color)
+        label_rect = label.get_rect(centerx=rect.centerx, top=cap_top(font, rect.centery))
         if isinstance(value, Player) and enabled:
             label_rect.x += 13 * SCALE
             stone_center = (label_rect.left - 19 * SCALE, rect.centery)
@@ -95,7 +107,8 @@ class SetupMenu:
         get_board_view(game.n).draw(self.screen, game)
 
     def draw(self):
-        mouse_pos = to_canvas(pygame.mouse.get_pos())
+        mouse_pos = self.display.to_canvas(pygame.mouse.get_pos())
+        self.display.show_clickable(self.start_rect.collidepoint(mouse_pos) or self._option_at(mouse_pos) is not None)
         self._draw_preview()
 
         title = get_font(54 * SCALE, True).render("Atoll", True, INK)
@@ -109,16 +122,47 @@ class SetupMenu:
 
         start_color = MUTED if self.start_rect.collidepoint(mouse_pos) else INK
         pygame.draw.rect(self.screen, start_color, self.start_rect, border_radius=CORNER_RADIUS)
-        start = get_font(20 * SCALE, True).render("Start game", True, WHITE)
-        self.screen.blit(start, start.get_rect(center=self.start_rect.center))
+        start_font = get_font(20 * SCALE, True)
+        start = start_font.render("Start game", True, WHITE)
+        self.screen.blit(start, start.get_rect(centerx=self.start_rect.centerx,
+                                               top=cap_top(start_font, self.start_rect.centery)))
 
+        copyright_text = get_font(14 * SCALE).render(COPYRIGHT, True, MUTED)
+        self.screen.blit(copyright_text, (PANEL_LEFT, self.start_rect.bottom + 14 * SCALE))
+
+        self._draw_focus_ring()
         self.display.present()
 
-    def _select_option(self, pos):
+    def _draw_focus_ring(self):
+        if self.focused is None:
+            return
+        if self.focused == START:
+            rect = self.start_rect
+        else:
+            rect = self.option_rects[(self.focused, self.choices[self.focused])]
+        distance = FOCUS_RING_GAP + FOCUS_RING_WIDTH
+        pygame.draw.rect(self.screen, INK, rect.inflate(2 * distance, 2 * distance), FOCUS_RING_WIDTH,
+                         border_radius=CORNER_RADIUS + distance)
+
+    def _option_at(self, pos):
+        """Key and value of the option at the position, or None."""
         for (key, value), rect in self.option_rects.items():
             if self._is_enabled(key) and rect.collidepoint(pos):
-                self.choices[key] = value
-                return
+                return key, value
+        return None
+
+    def _move_focus(self, step: int):
+        order = [key for key, *_ in FIELDS if self._is_enabled(key)] + [START]
+        if self.focused is None:
+            self.focused = order[0 if step > 0 else -1]
+        else:
+            self.focused = order[(order.index(self.focused) + step) % len(order)]
+
+    def _change_focused_choice(self, step: int):
+        for key, _, options, _ in FIELDS:
+            if key == self.focused:
+                values = [value for value, _ in options]
+                self.choices[key] = values[(values.index(self.choices[key]) + step) % len(values)]
 
     def _create_game(self) -> AtollGame:
         game = AtollGame(self.choices["board_size"])
@@ -130,6 +174,7 @@ class SetupMenu:
 
     def run(self) -> AtollGame | None:
         needs_draw = True
+        opened = pygame.time.get_ticks()
         while True:
             for event in pygame.event.get():
                 needs_draw = True
@@ -140,11 +185,24 @@ class SetupMenu:
                         return None
                     elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                         return self._create_game()
+                    elif event.key == pygame.K_SPACE and self.focused == START:
+                        return self._create_game()
+                    elif event.key == pygame.K_TAB:
+                        self._move_focus(-1 if event.mod & pygame.KMOD_SHIFT else 1)
+                    elif event.key in (pygame.K_RIGHT, pygame.K_DOWN):
+                        self._change_focused_choice(1)
+                    elif event.key in (pygame.K_LEFT, pygame.K_UP):
+                        self._change_focused_choice(-1)
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    pos = to_canvas(event.pos)
+                    if pygame.time.get_ticks() - opened < DOUBLE_CLICK_MS:
+                        continue
+                    self.focused = None
+                    pos = self.display.to_canvas(event.pos)
                     if self.start_rect.collidepoint(pos):
                         return self._create_game()
-                    self._select_option(pos)
+                    if option := self._option_at(pos):
+                        key, value = option
+                        self.choices[key] = value
 
             if needs_draw:
                 self.draw()

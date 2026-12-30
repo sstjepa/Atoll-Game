@@ -48,8 +48,13 @@ def _get_tt_flag(eval_score: float, original_alpha: float, original_beta: float)
 
 def _print_search_statistics(ai_player: Player, best_move: Tuple[int, int],
                              best_score: float, completed_depth: int, max_depth: int, elapsed: float):
-    print(
-        f"AI ({ai_player.value}) chose move: {best_move} | score: {best_score:.1f} | depth: {completed_depth}/{max_depth} | time: {elapsed:.2f}s")
+    if __debug__:
+        print(
+            f"AI ({ai_player.value}) chose move: {best_move} | score: {best_score:.1f} | depth: {completed_depth}/{max_depth} | time: {elapsed:.2f}s")
+
+
+class SearchCancelled(Exception):
+    pass
 
 
 class AtollAI:
@@ -86,6 +91,9 @@ class AtollAI:
         self.nodes_searched = 0
         self.pruning_count = 0
         self.tt_hits = 0
+
+        # Set from another thread to stop a search, which then raises SearchCancelled
+        self.cancelled = False
 
     def _neighbor_mask(self, positions: List[Tuple[int, int]]) -> int:
         mask = 0
@@ -343,6 +351,8 @@ class AtollAI:
     def _minimax(self, depth: int, alpha: float, beta: float,
                  maximizing_player: bool, ai_player: int,
                  root_depth: int = 0) -> Tuple[Optional[int], float]:
+        if self.cancelled:
+            raise SearchCancelled
         self.nodes_searched += 1
 
         tt_result = self._check_transposition_table(depth, alpha, beta)
@@ -428,7 +438,8 @@ class AtollAI:
         for current_depth in range(1, depth + 1):
             elapsed = time.time() - start_time
             if elapsed >= time_limit:
-                print(f"  Time ran out at depth {current_depth}")
+                if __debug__:
+                    print(f"  Time ran out at depth {current_depth}")
                 break
 
             alpha, beta = _get_aspiration_window(current_depth, prev_score)
@@ -442,7 +453,8 @@ class AtollAI:
                 completed_depth = current_depth
 
             if best_score >= 9000:
-                print(f"  Winning move found at depth {current_depth}!")
+                if __debug__:
+                    print(f"  Winning move found at depth {current_depth}!")
                 break
 
         elapsed = time.time() - start_time

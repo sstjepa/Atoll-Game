@@ -10,16 +10,23 @@ import pygame
 
 from constants import (
     WINDOW_WIDTH, WINDOW_HEIGHT, BOARD_CENTER, BOARD_RADIUS, BACKGROUND_LIGHT, BACKGROUND_DARK,
-    WOOD, WOOD_LINE, FRAME_DARK, FRAME_LIGHT, FRAME_LINE, LABEL_ON_DARK, LABEL_ON_LIGHT, ACCENT
+    WOOD, WOOD_LINE, FRAME_DARK, FRAME_LIGHT, LINE_ON_DARK, LINE_ON_LIGHT, LABEL_ON_DARK, LABEL_ON_LIGHT,
+    SHADOW, WOOD_SHADOW, ACCENT, ACCENT_ON_BLACK
 )
-from display import get_font
+from display import get_font, cap_top
 from enums import Player
 from game import AtollGame
 
 SUPERSAMPLING = 2
 FRAME_EXTENT = 1.4  # Frame width past the island ring, in grid steps
 STONE_RADIUS = 0.42
+GHOST_ALPHA = 120
 LABEL_DISTANCE = 0.8
+
+# Animations, in milliseconds since the last move
+STONE_MS = 140  # Placing a stone
+RING_MS = 160  # One ring of the winning chain
+WIN_MS = 800  # The stone and all the rings, which spread from the winning move
 # How far the frame boundary is moved from a corner, so the corner label stays on the dark part
 CORNER_SHIFT = 0.09
 # The same for the boundary in the middle of each side, in grid steps clockwise
@@ -38,13 +45,20 @@ def _lerp(a, b, t: float):
     return tuple(x + (y - x) * t for x, y in zip(a, b))
 
 
+def _ease(t: float) -> float:
+    return t * t * (3 - 2 * t)
+
+
+def _progress(elapsed: float, duration: float) -> float:
+    """How far an animation is, from 0 to 1. It starts fast and slows down."""
+    return 1 - (1 - max(0, min(1, elapsed / duration))) ** 3
+
+
 def _gradient(size: Tuple[int, int], top_left, bottom_right) -> pygame.Surface:
-    small = pygame.Surface((2, 2))
-    middle = _lerp(top_left, bottom_right, 0.5)
-    small.set_at((0, 0), top_left)
-    small.set_at((1, 0), middle)
-    small.set_at((0, 1), middle)
-    small.set_at((1, 1), bottom_right)
+    small = pygame.Surface((16, 16))
+    for x in range(16):
+        for y in range(16):
+            small.set_at((x, y), _lerp(top_left, bottom_right, _ease((x + y) / 30)))
     return pygame.transform.smoothscale(small, size)
 
 
@@ -76,25 +90,29 @@ def _rounded_polygon(points, radius: float):
     return outline
 
 
-def make_stone(player: Player, radius: float) -> pygame.Surface:
+def make_stone(player: Player, radius: float, shadow_color=SHADOW) -> pygame.Surface:
     """Stone with its shadow, centered in the returned image."""
     big = radius * 4
     size = int(big * 3)
     center = size / 2
     edge, face, highlight = STONE_COLORS[player]
 
-    # The shadow is blurred in its final size, because the blur at the larger size is very slow
-    shadow = pygame.Surface((size // 4, size // 4), pygame.SRCALPHA)
-    pygame.draw.circle(shadow, (0, 0, 0, 120), ((center + big * 0.09) / 4, (center + big * 0.13) / 4), radius)
-    shadow = pygame.transform.gaussian_blur(shadow, max(1, round(radius * 0.09)))
-    image = pygame.transform.smoothscale(shadow, (size, size))
+    # A tight shadow where the stone touches the board and a wider, softer one. They are blurred in the final size,
+    # because the blur at the larger size is very slow
+    image = pygame.Surface((size, size), pygame.SRCALPHA)
+    for offset, blur, alpha in ((0.16, 0.16, 70), (0.07, 0.05, 110)):
+        shadow = pygame.Surface((size // 4, size // 4), pygame.SRCALPHA)
+        shadow_center = ((center + big * offset * 0.7) / 4, (center + big * offset) / 4)
+        pygame.draw.circle(shadow, (*shadow_color, alpha), shadow_center, radius)
+        shadow = pygame.transform.gaussian_blur(shadow, max(1, round(radius * blur)))
+        image.blit(pygame.transform.smoothscale(shadow, (size, size)), (0, 0))
 
     pygame.draw.circle(image, edge, (center, center), big)
     # Lit from the top left: circles that shrink towards the light
     for i in range(24):
         t = i / 23
         offset = -big * (0.03 + 0.16 * t)
-        pygame.draw.circle(image, _lerp(face, highlight, t * 0.55), (center + offset, center + offset),
+        pygame.draw.circle(image, _lerp(face, highlight, _ease(t) * 0.55), (center + offset, center + offset),
                            big * (0.94 - 0.5 * t))
     return pygame.transform.smoothscale(image, (size // 4, size // 4))
 
@@ -109,10 +127,11 @@ class BoardView:
         self.n = game.n
         self.step = BOARD_RADIUS / (self.n + FRAME_EXTENT)
         self.positions = {pos: self._to_pixel(*pos) for pos in game.valid_positions}
-        self.stones = {player: make_stone(player, self.step * STONE_RADIUS) for player in STONE_COLORS}
+        self.stones = {player: make_stone(player, self.step * STONE_RADIUS, WOOD_SHADOW)
+                       for player in STONE_COLORS}
         self.ghosts = {player: stone.copy() for player, stone in self.stones.items()}
         for ghost in self.ghosts.values():
-            ghost.set_alpha(120)
+            ghost.set_alpha(GHOST_ALPHA)
         self.background = self._render_background(game)
 
     def _to_pixel(self, q: float, r: float) -> Tuple[float, float]:
@@ -126,10 +145,10 @@ class BoardView:
         image = _gradient((WINDOW_WIDTH, WINDOW_HEIGHT), BACKGROUND_LIGHT, BACKGROUND_DARK)
         outline = _rounded_polygon(self._corners(self.n + FRAME_EXTENT), BOARD_RADIUS * 0.025)
 
-        for offset, blur, alpha in ((0.045, 5, 70), (0.015, 2, 110)):
+        for offset, blur, alpha in ((0.05, 7, 45), (0.022, 3, 55), (0.007, 1, 70)):
             shadow = pygame.Surface((WINDOW_WIDTH // 8, WINDOW_HEIGHT // 8), pygame.SRCALPHA)
             shift = BOARD_RADIUS * offset
-            pygame.draw.polygon(shadow, (30, 38, 44, alpha), [((x + shift) / 8, (y + shift) / 8) for x, y in outline])
+            pygame.draw.polygon(shadow, (*SHADOW, alpha), [((x + shift) / 8, (y + shift) / 8) for x, y in outline])
             shadow = pygame.transform.gaussian_blur(shadow, blur)
             image.blit(pygame.transform.smoothscale(shadow, image.get_size()), (0, 0))
 
@@ -152,8 +171,9 @@ class BoardView:
         image.blit(pygame.transform.smoothscale(board, (BOARD_RADIUS * 2,) * 2), (left, top))
 
         self._draw_labels(image, game)
+        island_stones = {player: make_stone(player, self.step * STONE_RADIUS) for player in STONE_COLORS}
         for pos in game.island_positions:
-            blit_centered(image, self.stones[game.board[pos]], self.positions[pos])
+            blit_centered(image, island_stones[game.board[pos]], self.positions[pos])
         return image
 
     def _draw_frame(self, board: pygame.Surface, local):
@@ -186,9 +206,11 @@ class BoardView:
                 neighbor = (pos[0] + dq, pos[1] + dr)
                 if neighbor not in self.positions:
                     continue
-                islands = (pos in game.island_positions) + (neighbor in game.island_positions)
-                if islands < 2:
-                    color = FRAME_LINE if islands else WOOD_LINE
+                islands = {pos, neighbor} & game.island_positions
+                if len(islands) < 2:
+                    color = WOOD_LINE
+                    for island in islands:
+                        color = LINE_ON_LIGHT if game.board[island] == Player.WHITE else LINE_ON_DARK
                     pygame.draw.line(board, color, *local([start, self.positions[neighbor]]), width)
 
     def _draw_labels(self, image: pygame.Surface, game: AtollGame):
@@ -198,8 +220,9 @@ class BoardView:
         def draw(text: str, ring_pos, direction):
             on_light = game.board.get(ring_pos) == Player.WHITE
             label = font.render(text, True, LABEL_ON_LIGHT if on_light else LABEL_ON_DARK)
-            blit_centered(image, label, self._to_pixel(ring_pos[0] + direction[0] * LABEL_DISTANCE,
-                                                       ring_pos[1] + direction[1] * LABEL_DISTANCE))
+            x, y = self._to_pixel(ring_pos[0] + direction[0] * LABEL_DISTANCE,
+                                  ring_pos[1] + direction[1] * LABEL_DISTANCE)
+            image.blit(label, label.get_rect(centerx=round(x), top=cap_top(font, y)))
 
         for i in range(2 * n - 1):
             line = i - (n - 1)
@@ -218,24 +241,54 @@ class BoardView:
     def field_label(self, q: int, r: int) -> str:
         return f"{chr(ord('A') + q + self.n - 1)}{q + r + self.n}"
 
-    def draw(self, target: pygame.Surface, game: AtollGame, hovered: Optional[Tuple[int, int]] = None):
+    def _draw_last_stone(self, target: pygame.Surface, game: AtollGame, elapsed: float):
+        stone = self.stones[game.board[game.last_move]]
+        if elapsed < STONE_MS:
+            # Continues from the transparent stone under the mouse: it comes down and turns solid.
+            # The stone and its shadow are one image, so they fade together
+            t = _progress(elapsed, STONE_MS)
+            stone = pygame.transform.smoothscale_by(stone, 1.15 - 0.15 * t)
+            stone.set_alpha(round(GHOST_ALPHA + (255 - GHOST_ALPHA) * t))
+        blit_centered(target, stone, self.positions[game.last_move])
+
+    def _draw_winning_chain(self, target: pygame.Surface, game: AtollGame, elapsed: float):
+        # The winning move is always part of the winning chain
+        distances = {game.last_move: 0}
+        queue = [game.last_move]
+        for q, r in queue:
+            for dq, dr in game.directions:
+                neighbor = (q + dq, r + dr)
+                if neighbor not in distances and game.board.get(neighbor) == game.winner:
+                    distances[neighbor] = distances[(q, r)] + 1
+                    queue.append(neighbor)
+
+        width = max(4, round(self.step * 0.07))
+        longest = distances[queue[-1]]
+        for pos, distance in distances.items():
+            start = STONE_MS + (WIN_MS - STONE_MS - RING_MS) * distance / longest
+            if elapsed > start:
+                ring = max(1, round(width * _progress(elapsed - start, RING_MS)))
+                pygame.draw.aacircle(target, ACCENT, self.positions[pos], self.step * STONE_RADIUS, ring)
+
+    def draw(self, target: pygame.Surface, game: AtollGame, hovered: Optional[Tuple[int, int]] = None,
+             elapsed: float = math.inf):
+        """`elapsed` is the time since the last move, in milliseconds."""
         target.blit(self.background, (0, 0))
 
         for pos, player in game.board.items():
-            if player != Player.EMPTY and pos not in game.island_positions:
+            if player != Player.EMPTY and pos not in game.island_positions and pos != game.last_move:
                 blit_centered(target, self.stones[player], self.positions[pos])
+        if game.last_move:
+            self._draw_last_stone(target, game, elapsed)
 
         if hovered:
             blit_centered(target, self.ghosts[game.current_player], self.positions[hovered])
 
         if game.game_over:
-            # The winning move is always part of the winning chain
-            chain = next(c for c in game.get_connected_components(game.winner) if game.last_move in c)
-            for pos in chain:
-                pygame.draw.aacircle(target, ACCENT, self.positions[pos], self.step * STONE_RADIUS,
-                                     max(4, round(self.step * 0.07)))
+            self._draw_winning_chain(target, game, elapsed)
         elif game.last_move:
-            pygame.draw.aacircle(target, ACCENT, self.positions[game.last_move], self.step * 0.1)
+            color = ACCENT_ON_BLACK if game.board[game.last_move] == Player.BLACK else ACCENT
+            pygame.draw.aacircle(target, color, self.positions[game.last_move], self.step * 0.1)
 
 
 @lru_cache(maxsize=None)
