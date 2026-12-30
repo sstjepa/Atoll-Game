@@ -12,8 +12,9 @@ or against an AI that looks up to five moves ahead.
 ![Python](https://img.shields.io/badge/Python-3.15-3776AB?logo=python&logoColor=white)
 ![pygame-ce](https://img.shields.io/badge/pygame--ce-2.5-2E7D32)
 ![AI](https://img.shields.io/badge/AI-Minimax%20%2B%20alpha--beta-CD483A)
+[![License](https://img.shields.io/badge/License-MIT-5C6468)](LICENSE)
 
-[Features](#features) · [How winning works](#how-winning-works) · [The AI](#the-ai) · [Tech](#tech-stack) · [Getting started](#getting-started) · [Docs](#documentation)
+[Features](#features) · [How winning works](#how-winning-works) · [The AI](#the-ai) · [Tech](#tech-stack) · [Getting started](#getting-started) · [Docs](#documentation) · [License](#license-and-privacy)
 
 </div>
 
@@ -64,16 +65,20 @@ that builds your chain can also block your opponent's.
 - **Two ways to play:** against another person, or against the computer on four difficulty levels.
 - **Your choice of color** and of who plays first.
 - **Move preview:** a transparent stone shows where your click will land.
-- **Sharp on Retina displays**, and scaled down smoothly on standard ones.
+- **Sharp on Retina displays**, and scaled down smoothly on standard and small ones.
+- **Always responsive:** you can reset, change the settings or exit while the computer is thinking.
 
 ### 🎮 Controls
 
 | Control | Action |
 |---|---|
 | Left click | Place a stone |
-| `C` | Go back to the start screen |
-| `R` | Reset the game |
-| `Esc` | Exit |
+| `C` or **Change** | Go back to the start screen |
+| `R` or **Reset** | Reset the game |
+| `Esc` or **Exit** | Exit |
+
+The start screen also works without a mouse: `Tab` moves between settings, the arrow keys change the selected one
+and `Enter` starts the game.
 
 ## How winning works
 
@@ -84,7 +89,7 @@ span = 12 - (largest gap between linked islands) + 1
 ```
 
 | Linked islands | Largest gap | Span | Result |
-|---|---|---|---|
+|---|---:|---:|---|
 | 1 and 3 | 10 | 3 | Too close together |
 | 1 and 5 | 8 | 5 | Still not enough |
 | 1 and 7 | 6 | 7 | **Win:** opposite sides of the board |
@@ -96,7 +101,7 @@ The computer uses Minimax with alpha-beta pruning. It searches one move deeper a
 or time limit of the chosen difficulty.
 
 | Difficulty | Search depth | Time limit |
-|---|---|---|
+|---|---:|---:|
 | Easy | 2 | 1 s |
 | Medium | 3 | 2 s |
 | Hard | 4 | 3 s |
@@ -124,15 +129,18 @@ control of the center.
 | AI | Minimax written from scratch, standard library only |
 
 ```
-main.py         entry point
-menu.py         start screen with the game settings
-gui.py          game screen and input
-board_view.py   drawing of the wooden board and stones
-display.py      high-resolution window and fonts
-game.py         board, moves and win detection
-ai.py           search and position evaluation
-enums.py        players, game modes and difficulty levels
-constants.py    dimensions, drawing scale and colors
+main.py             entry point
+benchmark.py        speed of the AI, drawing and startup
+atoll/
+  menu.py           start screen with the game settings
+  gui.py            game screen, input and the computer's turn
+  board_view.py     drawing of the wooden board and stones
+  display.py        high-resolution window and fonts
+  game.py           board, moves and win detection
+  ai.py             search and position evaluation
+  enums.py          players, game modes and difficulty levels
+  constants.py      dimensions, drawing scale and colors
+docs/               documentation, reports and images
 ```
 
 ## Getting started
@@ -144,23 +152,35 @@ git clone https://github.com/sstjepa/Atoll-Game.git
 cd Atoll-Game
 python3.15 -m venv .venv    # Windows: py -3.15 -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install pygame-ce
-python main.py
+pip install -r requirements.txt
+python -OO main.py
 ```
+
+`-OO` leaves out the debug output. Run `python main.py` to see every click and AI move in the terminal.
 
 If you already have `pygame` in the same environment, run `pip uninstall pygame` first. The two packages conflict.
 
 ## Documentation
 
-The project reports are in Serbian.
-
 | Doc | What's inside |
 |---|---|
-| [Phase 2 report](Zadatak%202%20izvestaj.MD) | Game logic, win detection and the first interface |
-| [Phase 3 report](Zadatak%20III.pdf) | Minimax, the scoring function and search optimizations |
+| [Architecture](docs/architecture.md) | Modules, the board, win detection, drawing and how the AI works |
+| [Development](docs/development.md) | Setup, where to change what, the benchmark and playing games from a script |
+| [Performance report](docs/performance.html) | How the AI became 35–162× faster. Download it and open it in a browser |
+| [Interface plan](docs/ui-plan.md) | Interface rules and how the game follows each one (in Serbian) |
+| [Phase 2 report](docs/reports/phase-2.md) | Game logic, win detection and the first interface (in Serbian) |
+| [Phase 3 report](docs/reports/phase-3.pdf) | Minimax, the scoring function and search optimizations (in Serbian) |
 
 ## Credits
 
 Built by [**sstjepa**](https://github.com/sstjepa) as a university project for an Artificial Intelligence course.
 
 - Game: Atoll by Mark Steere ([official rules](https://www.marksteeregames.com/Atoll_rules.pdf))
+
+## License and privacy
+
+The code is released under the [MIT License](LICENSE), © 2025–2026 sstjepa. It covers this program, not the board game
+Atoll itself, which was designed by Mark Steere. [pygame-ce](https://github.com/pygame-community/pygame-ce) is installed
+separately and has its own license, LGPL 2.1.
+
+The game collects no data and never connects to the internet. See [Privacy](PRIVACY.md).
