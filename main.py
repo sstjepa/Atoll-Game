@@ -1,3 +1,6 @@
+# Copyright (c) 2025-2026 sstjepa
+# SPDX-License-Identifier: MIT
+
 from display import Display
 from gui import AtollGUI
 from menu import SetupMenu

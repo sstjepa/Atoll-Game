@@ -1,3 +1,6 @@
+# Copyright (c) 2025-2026 sstjepa
+# SPDX-License-Identifier: MIT
+
 import random
 import time
 from itertools import compress

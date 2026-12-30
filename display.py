@@ -1,3 +1,6 @@
+# Copyright (c) 2025-2026 sstjepa
+# SPDX-License-Identifier: MIT
+
 import os
 from functools import lru_cache
 from typing import Tuple

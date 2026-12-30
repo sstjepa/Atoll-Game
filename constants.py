@@ -1,3 +1,6 @@
+# Copyright (c) 2025-2026 sstjepa
+# SPDX-License-Identifier: MIT
+
 # Drawing density: 2 pixels per window point, for a sharp image on Retina displays
 SCALE = 2
 

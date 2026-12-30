@@ -1,3 +1,5 @@
+# Copyright (c) 2025-2026 sstjepa
+# SPDX-License-Identifier: MIT
 """Speed of the AI search, the draw loop and startup.
 
 python benchmark.py --save before.json                          measure and save
